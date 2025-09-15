@@ -6,7 +6,7 @@ from db import reading_list
 from bson.objectid import ObjectId
 from pydantic import BaseModel
 from typing import List, Optional
-# from utils import replace_book_id
+from utils import replace_book_id
 
 
 
@@ -29,33 +29,25 @@ def get_home():
     return {"message":"Welcome to KKBs Book Search API"}
 
 @app.get("/books/{title}", summary= "Search books")
-def search_books(title:str, author: str):
-    # get_books = reading_list.find(
-    #     filter={
-    #         "$or": [
-    #             {"title": {"$regex": title, "$options": "i"}},
-    #             {"authors": {"$regex": author, "$options": "i"}},
-    #         ]
-    #     }).to_list()
-    # return {"books": list(map(replace_book_id, get_books))}
-    
+def search_books(title:str):
 
     url = f"{base_url}?q=intitle:{title}&key={api_key}"
     response = requests.get(url)
-
-    if not ObjectId.is_valid(title):
-        raise HTTPException(status_code=500, detail="Google Books API request failed.")
+    if response.status_code != 200:
+        raise HTTPException(status_code=500, detail="Google Books API request failed")
+    
     
     data = response.json()
     books = []
-
-    for item in data.get("items, []"):
-        volume = item["volumeInfo"]
+    
+    for item in data.get("items", []):
+        volume = item.get("volumeInfo", {})
         books.append({
-            "title" : volume.get("title"),
-            "authors" : volume.get("authors", []),
-            "published_date" : volume.get("publishedDate")
+            "title": volume.get("title"),
+            "authors": volume.get("authors", []),
+            "published_date": volume.get("publishedDate")
         })
+    
     return {"results": books}
 
 
@@ -63,6 +55,7 @@ def search_books(title:str, author: str):
 def book_reading_list(book: BookStatus):
     reading_list.insert_one(book.dict())
     return {"message": "Book added to the reading list"}
+
 
 @app.get("/reading-list", summary= "Show reading list")
 def get_reading_list():
